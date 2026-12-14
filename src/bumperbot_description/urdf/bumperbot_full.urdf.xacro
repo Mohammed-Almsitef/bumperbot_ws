@@ -1,0 +1,370 @@
+<?xml version="1.0"?>
+<!--
+  bumperbot, full hardware model.
+  Three round plates stacked on standoffs
+    bottom plate  - battery, motor driver (L298N), two gear motors with brackets underneath
+    middle plate  - Raspberry Pi, ESP32, MPU-6050 IMU
+    top plate     - RPLIDAR, camera at the front edge (optional)
+  Gazebo sensors for the LiDAR, IMU and camera are in bumperbot_sensors.xacro.
+  Two drive wheels and two ball casters touch the floor.
+
+  Wheel names, wheel radius and wheel separation match the course model (bumperbot.urdf.xacro),
+  so the same controllers and launch files work with both.
+  All sizes are in metres and all masses in kilograms. Replace the values below with your own measurements.
+  Keep XML comments free of colon-space, the URDF is passed on the command line as YAML.
+-->
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro" name="bumperbot">
+
+  <xacro:arg name="with_camera" default="true"/>
+
+  <!-- ===================== dimensions ===================== -->
+  <xacro:property name="PI" value="3.14159265"/>
+
+  <xacro:property name="wheel_radius" value="0.033"/>
+  <xacro:property name="wheel_width" value="0.026"/>
+  <xacro:property name="wheel_y" value="0.07"/>
+  <!-- as in the course model, each wheel sits 1.5 cm outside its joint, so the wheel centres are
+       2 x (wheel_y + wheel_offset) = 0.17 m apart. This is the wheel_separation the course controllers use -->
+  <xacro:property name="wheel_offset" value="0.015"/>
+  <xacro:property name="wheel_mass" value="0.05"/>
+
+  <xacro:property name="motor_radius" value="0.0125"/>
+  <xacro:property name="motor_length" value="0.045"/>
+  <xacro:property name="motor_y" value="0.0465"/>
+  <xacro:property name="motor_mass" value="0.09"/>
+
+  <xacro:property name="plate_radius" value="0.10"/>
+  <xacro:property name="plate_thickness" value="0.003"/>
+  <xacro:property name="plate_mass" value="0.11"/>
+  <!-- the bottom plate sits right on top of the motors, so the wheels turn inside its two notches.
+       The notch sizes must match meshes/bottom_plate.stl, rebuild it with tools/make_bottom_plate.py after a change -->
+  <xacro:property name="bottom_plate_z" value="${motor_radius + plate_thickness/2 + 0.001}"/>
+  <xacro:property name="notch_half_length" value="0.04"/>
+  <xacro:property name="notch_inner_y" value="0.067"/>
+  <!-- exact mass and inertia (ixx iyy izz) of the notched plate, printed by the same tool -->
+  <xacro:property name="bottom_plate_mass" value="0.0948"/>
+  <xacro:property name="bottom_plate_ixx" value="1.6205e-04"/>
+  <xacro:property name="bottom_plate_iyy" value="2.7166e-04"/>
+  <xacro:property name="bottom_plate_izz" value="4.3357e-04"/>
+  <xacro:property name="layer_gap" value="0.05"/>
+  <xacro:property name="standoff_radius" value="0.0025"/>
+  <xacro:property name="standoff_xy" value="0.06"/>
+
+  <xacro:property name="caster_x" value="0.08"/>
+  <xacro:property name="caster_ball_radius" value="0.01"/>
+  <xacro:property name="caster_mass" value="0.01"/>
+
+  <xacro:property name="battery_sx" value="0.077"/>
+  <xacro:property name="battery_sy" value="0.060"/>
+  <xacro:property name="battery_sz" value="0.022"/>
+  <xacro:property name="battery_mass" value="0.15"/>
+  <xacro:property name="driver_sx" value="0.043"/>
+  <xacro:property name="driver_sy" value="0.043"/>
+  <xacro:property name="driver_sz" value="0.027"/>
+  <xacro:property name="driver_mass" value="0.03"/>
+
+  <!-- the Pi and the ESP32 sit with their long side across the robot, leaving the centre free for the IMU -->
+  <xacro:property name="pi_sx" value="0.056"/>
+  <xacro:property name="pi_sy" value="0.085"/>
+  <xacro:property name="pi_sz" value="0.017"/>
+  <xacro:property name="pi_mass" value="0.046"/>
+  <xacro:property name="esp32_sx" value="0.028"/>
+  <xacro:property name="esp32_sy" value="0.052"/>
+  <xacro:property name="esp32_sz" value="0.012"/>
+  <xacro:property name="esp32_mass" value="0.01"/>
+  <xacro:property name="imu_sx" value="0.021"/>
+  <xacro:property name="imu_sy" value="0.016"/>
+  <xacro:property name="imu_sz" value="0.003"/>
+  <xacro:property name="imu_mass" value="0.002"/>
+
+  <xacro:property name="lidar_base_size" value="0.097 0.070 0.024"/>
+  <xacro:property name="lidar_head_radius" value="0.035"/>
+  <xacro:property name="lidar_head_height" value="0.031"/>
+  <xacro:property name="lidar_mass" value="0.17"/>
+  <xacro:property name="camera_sx" value="0.009"/>
+  <xacro:property name="camera_sy" value="0.025"/>
+  <xacro:property name="camera_sz" value="0.024"/>
+  <xacro:property name="camera_mass" value="0.003"/>
+
+  <!-- derived heights, measured from base_link (the wheel axle, 3.3 cm above the floor) -->
+  <xacro:property name="middle_plate_z" value="${bottom_plate_z + layer_gap}"/>
+  <xacro:property name="top_plate_z" value="${middle_plate_z + layer_gap}"/>
+  <xacro:property name="plate_top" value="${plate_thickness / 2}"/>
+
+  <!-- ===================== colours ===================== -->
+  <material name="acrylic"><color rgba="0.92 0.94 0.96 0.55"/></material>
+  <material name="brass"><color rgba="0.80 0.66 0.30 1"/></material>
+  <material name="rubber"><color rgba="0.10 0.10 0.11 1"/></material>
+  <material name="metal"><color rgba="0.70 0.72 0.75 1"/></material>
+  <material name="battery_blue"><color rgba="0.15 0.35 0.75 1"/></material>
+  <material name="driver_red"><color rgba="0.75 0.12 0.12 1"/></material>
+  <material name="pcb_green"><color rgba="0.10 0.45 0.20 1"/></material>
+  <material name="pcb_black"><color rgba="0.12 0.12 0.14 1"/></material>
+  <material name="pcb_blue"><color rgba="0.10 0.30 0.70 1"/></material>
+  <material name="lidar_dark"><color rgba="0.18 0.18 0.20 1"/></material>
+
+  <!-- ===================== inertia helpers ===================== -->
+  <xacro:macro name="box_inertial" params="m x y z xyz:='0 0 0'">
+    <inertial>
+      <origin xyz="${xyz}" rpy="0 0 0"/>
+      <mass value="${m}"/>
+      <inertia ixx="${m*(y*y+z*z)/12}" ixy="0" ixz="0" iyy="${m*(x*x+z*z)/12}" iyz="0" izz="${m*(x*x+y*y)/12}"/>
+    </inertial>
+  </xacro:macro>
+
+  <!-- cylinder along its own z axis, rpy turns it into place -->
+  <xacro:macro name="cylinder_inertial" params="m r h xyz:='0 0 0' rpy:='0 0 0'">
+    <inertial>
+      <origin xyz="${xyz}" rpy="${rpy}"/>
+      <mass value="${m}"/>
+      <inertia ixx="${m*(3*r*r+h*h)/12}" ixy="0" ixz="0" iyy="${m*(3*r*r+h*h)/12}" iyz="0" izz="${m*r*r/2}"/>
+    </inertial>
+  </xacro:macro>
+
+  <xacro:macro name="sphere_inertial" params="m r">
+    <inertial>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <mass value="${m}"/>
+      <inertia ixx="${2*m*r*r/5}" ixy="0" ixz="0" iyy="${2*m*r*r/5}" iyz="0" izz="${2*m*r*r/5}"/>
+    </inertial>
+  </xacro:macro>
+
+  <!-- a board or box mounted on a plate, its frame sits at the centre of the box -->
+  <!-- id is the short name: the link becomes ${id}_link and the joint ${id}_joint -->
+  <xacro:macro name="box_part" params="id parent sx sy sz mass material x y z collision:=false">
+    <link name="${id}_link">
+      <visual>
+        <geometry><box size="${sx} ${sy} ${sz}"/></geometry>
+        <material name="${material}"/>
+      </visual>
+      <xacro:if value="${collision}">
+        <collision><geometry><box size="${sx} ${sy} ${sz}"/></geometry></collision>
+      </xacro:if>
+      <xacro:box_inertial m="${mass}" x="${sx}" y="${sy}" z="${sz}"/>
+    </link>
+    <joint name="${id}_joint" type="fixed">
+      <parent link="${parent}"/>
+      <child link="${id}_link"/>
+      <origin xyz="${x} ${y} ${z}" rpy="0 0 0"/>
+    </joint>
+  </xacro:macro>
+
+  <!-- a round plate with four standoffs that hold up the plate above it -->
+  <xacro:macro name="plate" params="id z standoffs:=true mesh:='' mass:=${plate_mass} ixx:=0 iyy:=0 izz:=0">
+    <xacro:macro name="plate_shape">
+      <xacro:if value="${mesh == ''}">
+        <geometry><cylinder radius="${plate_radius}" length="${plate_thickness}"/></geometry>
+      </xacro:if>
+      <xacro:unless value="${mesh == ''}">
+        <geometry><mesh filename="package://bumperbot_description/meshes/${mesh}"/></geometry>
+      </xacro:unless>
+    </xacro:macro>
+    <link name="${id}_link">
+      <visual>
+        <xacro:plate_shape/>
+        <material name="acrylic"/>
+      </visual>
+      <xacro:if value="${standoffs}">
+        <xacro:macro name="standoff" params="sx sy">
+          <visual>
+            <origin xyz="${sx*standoff_xy} ${sy*standoff_xy} ${layer_gap/2}" rpy="0 0 0"/>
+            <geometry><cylinder radius="${standoff_radius}" length="${layer_gap - plate_thickness}"/></geometry>
+            <material name="brass"/>
+          </visual>
+        </xacro:macro>
+        <xacro:standoff sx="1" sy="1"/>
+        <xacro:standoff sx="1" sy="-1"/>
+        <xacro:standoff sx="-1" sy="1"/>
+        <xacro:standoff sx="-1" sy="-1"/>
+      </xacro:if>
+      <collision><xacro:plate_shape/></collision>
+      <xacro:if value="${ixx == 0}">
+        <xacro:cylinder_inertial m="${mass}" r="${plate_radius}" h="${plate_thickness}"/>
+      </xacro:if>
+      <xacro:unless value="${ixx == 0}">
+        <inertial>
+          <origin xyz="0 0 0" rpy="0 0 0"/>
+          <mass value="${mass}"/>
+          <inertia ixx="${ixx}" ixy="0" ixz="0" iyy="${iyy}" iyz="0" izz="${izz}"/>
+        </inertial>
+      </xacro:unless>
+    </link>
+    <joint name="${id}_joint" type="fixed">
+      <parent link="base_link"/>
+      <child link="${id}_link"/>
+      <origin xyz="0 0 ${z}" rpy="0 0 0"/>
+    </joint>
+  </xacro:macro>
+
+  <!-- ===================== chassis ===================== -->
+  <!-- frame on the floor, the root of the tree -->
+  <link name="base_footprint"/>
+
+  <!-- base_link is the centre of the wheel axle -->
+  <link name="base_link"/>
+
+  <joint name="base_joint" type="fixed">
+    <parent link="base_footprint"/>
+    <child link="base_link"/>
+    <origin xyz="0 0 ${wheel_radius}" rpy="0 0 0"/>
+  </joint>
+
+  <xacro:plate id="bottom_plate" z="${bottom_plate_z}" mesh="bottom_plate.stl"
+               mass="${bottom_plate_mass}" ixx="${bottom_plate_ixx}" iyy="${bottom_plate_iyy}" izz="${bottom_plate_izz}"/>
+  <xacro:plate id="middle_plate" z="${middle_plate_z}"/>
+  <xacro:plate id="top_plate" z="${top_plate_z}" standoffs="false"/>
+
+  <!-- ===================== bottom layer ===================== -->
+  <!-- gear motors are clamped right under the bottom plate, shaft on the axle -->
+  <xacro:macro name="motor" params="side reflect">
+    <link name="${side}_motor_link">
+      <visual>
+        <origin xyz="0 0 0" rpy="${PI/2} 0 0"/>
+        <geometry><cylinder radius="${motor_radius}" length="${motor_length}"/></geometry>
+        <material name="metal"/>
+      </visual>
+      <!-- clamp that holds the motor against the plate -->
+      <visual>
+        <origin xyz="0 0 ${(bottom_plate_z - plate_thickness/2)/2}" rpy="0 0 0"/>
+        <geometry><box size="${2*motor_radius + 0.004} ${motor_length*0.4} ${bottom_plate_z - plate_thickness/2}"/></geometry>
+        <material name="pcb_black"/>
+      </visual>
+      <collision>
+        <origin xyz="0 0 0" rpy="${PI/2} 0 0"/>
+        <geometry><cylinder radius="${motor_radius}" length="${motor_length}"/></geometry>
+      </collision>
+      <xacro:cylinder_inertial m="${motor_mass}" r="${motor_radius}" h="${motor_length}" rpy="${PI/2} 0 0"/>
+    </link>
+    <joint name="${side}_motor_joint" type="fixed">
+      <parent link="base_link"/>
+      <child link="${side}_motor_link"/>
+      <origin xyz="0 ${reflect*motor_y} 0" rpy="0 0 0"/>
+    </joint>
+  </xacro:macro>
+  <xacro:motor side="left" reflect="1"/>
+  <xacro:motor side="right" reflect="-1"/>
+
+  <xacro:box_part id="battery" parent="bottom_plate_link" sx="${battery_sx}" sy="${battery_sy}" sz="${battery_sz}" mass="${battery_mass}"
+                  material="battery_blue" x="-0.035" y="0" z="${plate_top + 0.011}" collision="true"/>
+  <xacro:box_part id="motor_driver" parent="bottom_plate_link" sx="${driver_sx}" sy="${driver_sy}" sz="${driver_sz}" mass="${driver_mass}"
+                  material="driver_red" x="0.045" y="0" z="${plate_top + 0.0135}"/>
+
+  <!-- ===================== wheels ===================== -->
+  <xacro:macro name="wheel" params="side reflect">
+    <link name="wheel_${side}_link">
+      <visual>
+        <origin xyz="0 ${reflect*wheel_offset} 0" rpy="${PI/2} 0 0"/>
+        <geometry><cylinder radius="${wheel_radius}" length="${wheel_width}"/></geometry>
+        <material name="rubber"/>
+      </visual>
+      <visual>
+        <origin xyz="0 ${reflect*(wheel_offset + wheel_width/2)} 0" rpy="${PI/2} 0 0"/>
+        <geometry><cylinder radius="${wheel_radius*0.45}" length="0.002"/></geometry>
+        <material name="metal"/>
+      </visual>
+      <!-- a sphere rolls far more smoothly in the simulator than a cylinder -->
+      <collision>
+        <origin xyz="0 ${reflect*wheel_offset} 0" rpy="0 0 0"/>
+        <geometry><sphere radius="${wheel_radius}"/></geometry>
+      </collision>
+      <xacro:cylinder_inertial m="${wheel_mass}" r="${wheel_radius}" h="${wheel_width}" xyz="0 ${reflect*wheel_offset} 0" rpy="${PI/2} 0 0"/>
+    </link>
+    <joint name="wheel_${side}_joint" type="continuous">
+      <parent link="base_link"/>
+      <child link="wheel_${side}_link"/>
+      <origin xyz="0 ${reflect*wheel_y} 0" rpy="0 0 0"/>
+      <axis xyz="0 1 0"/>
+    </joint>
+  </xacro:macro>
+  <xacro:wheel side="left" reflect="1"/>
+  <xacro:wheel side="right" reflect="-1"/>
+
+  <!-- ===================== ball casters ===================== -->
+  <!-- each ball caster is screwed straight to the underside of the bottom plate.
+       The frame is the centre of the ball, the housing rises from it to the mounting flange on the plate -->
+  <xacro:macro name="caster" params="side reflect">
+    <xacro:property name="flange_thickness" value="0.002"/>
+    <xacro:property name="to_plate" value="${bottom_plate_z - plate_thickness/2 + wheel_radius - caster_ball_radius}"/>
+    <xacro:property name="housing_length" value="${to_plate - flange_thickness}"/>
+    <link name="caster_${side}_link">
+      <visual>
+        <geometry><sphere radius="${caster_ball_radius}"/></geometry>
+        <material name="metal"/>
+      </visual>
+      <visual>
+        <origin xyz="0 0 ${housing_length/2}" rpy="0 0 0"/>
+        <geometry><cylinder radius="${caster_ball_radius*1.15}" length="${housing_length}"/></geometry>
+        <material name="pcb_black"/>
+      </visual>
+      <visual>
+        <origin xyz="0 0 ${to_plate - flange_thickness/2}" rpy="0 0 0"/>
+        <geometry><box size="0.03 0.03 ${flange_thickness}"/></geometry>
+        <material name="metal"/>
+      </visual>
+      <collision>
+        <geometry><sphere radius="${caster_ball_radius}"/></geometry>
+      </collision>
+      <xacro:sphere_inertial m="${caster_mass}" r="${caster_ball_radius}"/>
+    </link>
+    <joint name="caster_${side}_joint" type="fixed">
+      <parent link="base_link"/>
+      <child link="caster_${side}_link"/>
+      <origin xyz="${reflect*caster_x} 0 ${caster_ball_radius - wheel_radius}" rpy="0 0 0"/>
+    </joint>
+  </xacro:macro>
+  <xacro:caster side="front" reflect="1"/>
+  <xacro:caster side="rear" reflect="-1"/>
+
+  <!-- ===================== middle layer ===================== -->
+  <xacro:box_part id="raspberry_pi" parent="middle_plate_link" sx="${pi_sx}" sy="${pi_sy}" sz="${pi_sz}" mass="${pi_mass}"
+                  material="pcb_green" x="-0.045" y="0" z="${plate_top + 0.0085}"/>
+  <xacro:box_part id="esp32" parent="middle_plate_link" sx="${esp32_sx}" sy="${esp32_sy}" sz="${esp32_sz}" mass="${esp32_mass}"
+                  material="pcb_black" x="0.045" y="0" z="${plate_top + 0.006}"/>
+  <!-- the IMU sits right above the centre of the wheel axle, aligned with base_link (x forward, z up).
+       Off centre, it would feel extra sideways acceleration every time the robot turns -->
+  <xacro:box_part id="imu" parent="middle_plate_link" sx="${imu_sx}" sy="${imu_sy}" sz="${imu_sz}" mass="${imu_mass}"
+                  material="pcb_blue" x="0" y="0" z="${plate_top + 0.0015}"/>
+
+  <!-- ===================== top layer ===================== -->
+  <!-- laser_link sits in the scan plane, at the centre of the spinning head -->
+  <link name="laser_link">
+    <visual>
+      <origin xyz="0 0 ${-lidar_head_height/2 - 0.012}" rpy="0 0 0"/>
+      <geometry><box size="${lidar_base_size}"/></geometry>
+      <material name="lidar_dark"/>
+    </visual>
+    <visual>
+      <geometry><cylinder radius="${lidar_head_radius}" length="${lidar_head_height}"/></geometry>
+      <material name="pcb_black"/>
+    </visual>
+    <collision>
+      <origin xyz="0 0 -0.012" rpy="0 0 0"/>
+      <geometry><cylinder radius="${lidar_head_radius}" length="${lidar_head_height + 0.024}"/></geometry>
+    </collision>
+    <xacro:cylinder_inertial m="${lidar_mass}" r="${lidar_head_radius}" h="${lidar_head_height + 0.024}" xyz="0 0 -0.012"/>
+  </link>
+  <joint name="laser_joint" type="fixed">
+    <parent link="top_plate_link"/>
+    <child link="laser_link"/>
+    <origin xyz="0 0 ${plate_top + 0.024 + lidar_head_height/2}" rpy="0 0 0"/>
+  </joint>
+
+  <xacro:if value="$(arg with_camera)">
+    <xacro:box_part id="camera" parent="top_plate_link" sx="${camera_sx}" sy="${camera_sy}" sz="${camera_sz}" mass="${camera_mass}"
+                    material="pcb_green" x="${plate_radius - 0.012}" y="0" z="${plate_top + 0.012}"/>
+    <!-- image frame, z forward, x right, y down (the ROS convention for cameras) -->
+    <link name="camera_optical_link"/>
+    <joint name="camera_optical_joint" type="fixed">
+      <parent link="camera_link"/>
+      <child link="camera_optical_link"/>
+      <origin xyz="0 0 0" rpy="${-PI/2} 0 ${-PI/2}"/>
+    </joint>
+  </xacro:if>
+
+  <!-- friction and contact settings for the simulator -->
+  <xacro:include filename="$(find bumperbot_description)/urdf/bumperbot_gazebo.xacro"/>
+
+  <!-- simulated LiDAR, IMU and camera -->
+  <xacro:include filename="$(find bumperbot_description)/urdf/bumperbot_sensors.xacro"/>
+
+</robot>

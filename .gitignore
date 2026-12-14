@@ -1,0 +1,9 @@
+# colcon output, rebuilt on every machine
+build/
+install/
+log/
+
+# editor and Python caches
+.vscode/
+__pycache__/
+*.pyc
