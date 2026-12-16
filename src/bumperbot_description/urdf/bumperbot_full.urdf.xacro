@@ -364,6 +364,9 @@
   <!-- friction and contact settings for the simulator -->
   <xacro:include filename="$(find bumperbot_description)/urdf/bumperbot_gazebo.xacro"/>
 
+  <!-- ros2_control interfaces of the wheels -->
+  <xacro:include filename="$(find bumperbot_description)/urdf/bumperbot_ros2_control.xacro"/>
+
   <!-- simulated LiDAR, IMU and camera -->
   <xacro:include filename="$(find bumperbot_description)/urdf/bumperbot_sensors.xacro"/>
 

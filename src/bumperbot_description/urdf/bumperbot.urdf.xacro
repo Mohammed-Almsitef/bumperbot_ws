@@ -4,6 +4,9 @@
   <!-- Gazebo-only settings (friction and contact) live in their own file -->
   <xacro:include filename="$(find bumperbot_description)/urdf/bumperbot_gazebo.xacro"/>
 
+  <!-- The ros2_control interfaces of the wheels -->
+  <xacro:include filename="$(find bumperbot_description)/urdf/bumperbot_ros2_control.xacro"/>
+
   <!-- Empty frame on the floor, the root of the tree -->
   <link name="base_footprint"/>
 

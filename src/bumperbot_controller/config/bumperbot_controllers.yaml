@@ -1,0 +1,20 @@
+# Parameters of the controller_manager node, which runs inside Gazebo
+controller_manager:
+  ros__parameters:
+    update_rate: 100  # Hz, how often the control loop runs
+    use_sim_time: true
+
+    # The controllers it can load: a name we choose, and the class that implements it
+    joint_state_broadcaster:
+      type: joint_state_broadcaster/JointStateBroadcaster
+
+    simple_velocity_controller:
+      type: velocity_controllers/JointGroupVelocityController
+
+
+# Parameters of the simple_velocity_controller itself
+simple_velocity_controller:
+  ros__parameters:
+    joints:
+      - wheel_left_joint
+      - wheel_right_joint

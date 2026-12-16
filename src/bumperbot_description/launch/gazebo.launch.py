@@ -52,12 +52,12 @@ def generate_launch_description():
 
     # topic@ROS type[Gazebo type, the [ means from Gazebo to ROS 2 only.
     # The sensor topics exist only with the full model, the bridge simply waits for them otherwise.
+    # /joint_states is not bridged: the joint_state_broadcaster of ros2_control publishes it.
     gz_ros2_bridge = Node(
         package="ros_gz_bridge",
         executable="parameter_bridge",
         arguments=[
             "/clock@rosgraph_msgs/msg/Clock[gz.msgs.Clock",
-            "/joint_states@sensor_msgs/msg/JointState[gz.msgs.Model",
             "/scan@sensor_msgs/msg/LaserScan[gz.msgs.LaserScan",
             "/imu@sensor_msgs/msg/Imu[gz.msgs.IMU",
             "/camera/image_raw@sensor_msgs/msg/Image[gz.msgs.Image",

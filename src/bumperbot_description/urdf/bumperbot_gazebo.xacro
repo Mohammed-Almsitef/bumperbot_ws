@@ -41,9 +41,17 @@
     <maxVel>0.1</maxVel>
   </gazebo>
 
-  <!-- Gazebo publishes the wheel angles on joint_states, so RViz can place the wheels.
-       Turn it off once ros2_control publishes /joint_states (later in the course) -->
-  <xacro:arg name="publish_joint_states" default="true"/>
+  <!-- ros2_control inside Gazebo: it starts the controller_manager and gives it this
+       configuration file. The controllers it loads move the wheels and publish /joint_states -->
+  <gazebo>
+    <plugin filename="gz_ros2_control-system" name="gz_ros2_control::GazeboSimROS2ControlPlugin">
+      <parameters>$(find bumperbot_controller)/config/bumperbot_controllers.yaml</parameters>
+    </plugin>
+  </gazebo>
+
+  <!-- Before ros2_control (unit 1.1) Gazebo published the wheel angles itself.
+       Keep it off now, or /joint_states gets two publishers -->
+  <xacro:arg name="publish_joint_states" default="false"/>
   <xacro:if value="$(arg publish_joint_states)">
     <gazebo>
       <plugin filename="gz-sim-joint-state-publisher-system" name="gz::sim::systems::JointStatePublisher">

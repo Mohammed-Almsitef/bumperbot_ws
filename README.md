@@ -2,7 +2,9 @@
 
 <div dir="rtl">
 
-مساحة العمل التي نبنيها في دورة الروبوتات المتنقلة المستقلة باستخدام ROS 2. فيها كل كود الوحدات 0.3 و 1.1: عقد النشر والاشتراك والمعاملات بلغتي Python و C++، ونموذج روبوت الدورة bumperbot، ونموذجه الكامل بطبقاته الثلاث ومستشعراته في Gazebo.
+مساحة العمل التي نبنيها في دورة الروبوتات المتنقلة المستقلة باستخدام ROS 2. فيها كل كود الوحدات 0.3 و 1.1 و 1.2: عقد النشر والاشتراك والمعاملات بلغتي Python و C++، ونموذج روبوت الدورة bumperbot، ونموذجه الكامل بطبقاته الثلاث ومستشعراته في Gazebo، والتحكم في عجلاته بمكتبة ros2_control.
+
+تريد الكود كما كان في نهاية وحدة معيّنة؟ كل وحدة لها وسم (tag)، مثلاً `git checkout unit-1.1`.
 
 ## المتطلبات
 
@@ -12,7 +14,8 @@
 </div>
 
 ```bash
-sudo apt install ros-jazzy-xacro ros-jazzy-joint-state-publisher-gui ros-jazzy-ros-gz
+sudo apt install ros-jazzy-xacro ros-jazzy-joint-state-publisher-gui ros-jazzy-ros-gz \
+  ros-jazzy-ros2-control ros-jazzy-ros2-controllers ros-jazzy-gz-ros2-control
 ```
 
 <div dir="rtl">
@@ -41,6 +44,7 @@ source install/setup.bash
 | `bumperbot_py_examples` | `simple_publisher` و `simple_subscriber` و `simple_parameter` بلغة Python، وملف الإطلاق `talker.launch.py` |
 | `bumperbot_cpp_examples` | العقد الثلاث نفسها بلغة C++ |
 | `bumperbot_description` | نموذجا الروبوت، وملفا الإطلاق، وغرفة الاختبار، وإعدادات RViz، وأدوات فحص النموذج |
+| `bumperbot_controller` | ملف إعداد ros2_control `bumperbot_controllers.yaml`، وملف الإطلاق `controller.launch.py` الذي يشغّل المتحكّمين |
 
 ## التشغيل
 
@@ -74,7 +78,33 @@ ros2 launch bumperbot_description gazebo.launch.py \
 | `rviz:=` | `false` | القيمة `true` تفتح RViz بالمسح وصورة الكاميرا |
 | `gui:=` | `true` | القيمة `false` تشغّل خادم المحاكاة وحده دون نافذة Gazebo |
 
-المواضيع التي ينقلها الجسر إلى ROS 2 مع النموذج الكامل: `/scan` و `/imu` و `/camera/image_raw` و `/camera/camera_info` و `/joint_states` و `/clock`.
+المواضيع التي ينقلها الجسر إلى ROS 2 مع النموذج الكامل: `/scan` و `/imu` و `/camera/image_raw` و `/camera/camera_info` و `/clock`.
+
+## تحريك العجلات بـ ros2_control
+
+بعد تشغيل Gazebo بأيّ من الأمرين السابقين، شغّل المتحكّمين في طرفية ثانية. هما اللذان ينشران `/joint_states`، فلن تظهر العجلات في RViz قبل تشغيلهما:
+
+</div>
+
+```bash
+ros2 launch bumperbot_controller controller.launch.py
+```
+
+```bash
+ros2 control list_controllers
+```
+
+<div dir="rtl">
+
+ثم أرسل سرعة كل عجلة بالراديان في الثانية، اليسرى أولاً ثم اليمنى:
+
+</div>
+
+```bash
+ros2 topic pub --once /simple_velocity_controller/commands std_msgs/msg/Float64MultiArray "{data: [1.0, 1.0]}"
+```
+
+<div dir="rtl">
 
 ## أدوات النموذج
 
@@ -103,6 +133,7 @@ python3 src/bumperbot_description/tools/render_model.py /tmp/robot.urdf robot.pn
 | تحذيرات `TF_OLD_DATA` أو روبوت آخر في RViz | `export ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST` |
 | يتوقف Gazebo داخل Docker برسالة `Failed to create dummy render window` | لا تستعمل `--headless-rendering`. شغّل بنافذة عادية أو بالخيار `gui:=false` |
 | نسخت الحزمة باسم آخر فاختفى جسم الروبوت | غيّر الاسم في كل `package://` وكل `$(find ...)` |
+| المتحكّم لا يتحرك و `spawner` ينتظر `/controller_manager` | تأكد أن Gazebo يعمل وأن الحزمة `ros-jazzy-gz-ros2-control` مثبّتة |
 
 ## الترخيص
 
